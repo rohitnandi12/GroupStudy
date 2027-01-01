@@ -36,6 +36,8 @@ function App() {
   const [dbLoading, setDbLoading] = useState(false)
   const user = session?.user ?? null
   const activeGroup = groups.find((group) => group.id === activeGroupId) ?? groups[0]
+  const ownStudyDates = logs.filter((log) => log.own).map((log) => log.studyDate)
+  const weekActivity = getWeekActivity(ownStudyDates, activeGroup?.timezone || 'Asia/Kolkata')
   const profileName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Learner'
   const now = new Date()
   const dateHeading = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: activeGroup?.timezone || undefined }).format(now).toUpperCase()
@@ -190,7 +192,7 @@ function App() {
       <label className="group-switch"><span className="group-avatar">{activeGroup.name.charAt(0).toUpperCase()}</span><span className="switch-copy"><b>{activeGroup.name}</b><small>{activeGroup.role === 'admin' ? 'Admin' : 'Member'}</small></span>{groups.length > 1 ? <select aria-label="Choose group" value={activeGroup.id} onChange={(event) => setActiveGroupId(event.target.value)}>{groups.map((group) => <option key={group.id} value={group.id}>{group.name}</option>)}</select> : <span className="chevron">⌄</span>}</label>
       <div className="nav-label">MENU</div>
       <nav>{(['Home', 'Timeline', 'Leaderboard', 'My progress', 'Group'] as Page[]).map((item) => <button key={item} className={`nav-item ${page === item ? 'active' : ''}`} onClick={() => setPage(item)}><span className="nav-icon">{icons[item]}</span>{item}{item === 'Home' && <span className="nav-dot" />}</button>)}</nav>
-      <div className="sidebar-bottom"><div className="streak-card"><div className="streak-top"><span className="flame">♨</span><span>YOUR STREAK</span></div><div className="streak-number">{calculateCurrentStreak(logs.filter((log) => log.own).map((log) => log.studyDate), activeGroup.timezone)} <small>days</small></div><div className="streak-caption">You’re building a great habit.</div><div className="streak-days">{'MTWTFSS'.split('').map((d, i) => <span key={i} className={i < 5 ? 'checked' : ''}>{i < 5 ? '✓' : d}</span>)}</div></div><button className="sidebar-user" onClick={() => setShowProfile(!showProfile)}><div className="avatar user-avatar">{(user.user_metadata?.display_name || user.email || 'U').slice(0, 1).toUpperCase()}</div><span><b>{user.user_metadata?.display_name || user.email?.split('@')[0]}</b><small>My account</small></span><span className="more">···</span></button>{showProfile && <div className="profile-pop">Signed in as <b>{user.email}</b><button onClick={async () => { await supabase?.auth.signOut(); setShowProfile(false) }}>Sign out</button></div>}</div>
+      <div className="sidebar-bottom"><div className="streak-card"><div className="streak-top"><span className="flame">♨</span><span>YOUR STREAK</span></div><div className="streak-number">{calculateCurrentStreak(ownStudyDates, activeGroup.timezone)} <small>days</small></div><div className="streak-caption">{weekActivity.filter((day) => day.active).length} active days this week.</div><div className="streak-days">{weekActivity.map((day) => <span key={day.date} className={day.active ? 'checked' : ''} title={day.date}>{day.active ? '✓' : day.label}</span>)}</div></div><button className="sidebar-user" onClick={() => setShowProfile(!showProfile)}><div className="avatar user-avatar">{(user.user_metadata?.display_name || user.email || 'U').slice(0, 1).toUpperCase()}</div><span><b>{user.user_metadata?.display_name || user.email?.split('@')[0]}</b><small>My account</small></span><span className="more">···</span></button>{showProfile && <div className="profile-pop">Signed in as <b>{user.email}</b><button onClick={async () => { await supabase?.auth.signOut(); setShowProfile(false) }}>Sign out</button></div>}</div>
     </aside>
     <main className="main-content">
       <header className="topbar"><div className="breadcrumb">{activeGroup.name} <span>/</span> <b>{page}</b></div><div className="top-actions"><button className="icon-button" aria-label="Notifications" onClick={() => setNotice('You’re all caught up!')}>♧<i /></button><div className="avatar top-avatar">{(user.user_metadata?.display_name || user.email || 'U').slice(0, 1).toUpperCase()}</div></div></header>
@@ -234,6 +236,21 @@ function calculateCurrentStreak(studyDates: string[], timezone: string) {
     cursor = localDateInTimezone(previous, timezone)
   }
   return streak
+}
+
+function getWeekActivity(studyDates: string[], timezone: string) {
+  const activeDates = new Set(studyDates)
+  const today = localDateInTimezone(new Date(), timezone)
+  const current = new Date(`${today}T12:00:00Z`)
+  const dayOfWeek = current.getUTCDay()
+  current.setUTCDate(current.getUTCDate() - ((dayOfWeek + 6) % 7))
+  const labels = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(current)
+    date.setUTCDate(current.getUTCDate() + index)
+    const day = date.toISOString().slice(0, 10)
+    return { date: day, label: labels[date.getUTCDay()], active: activeDates.has(day) }
+  })
 }
 
 function calculateLongestStreak(studyDates: string[]) {
