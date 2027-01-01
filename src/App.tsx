@@ -21,6 +21,7 @@ function App() {
   const [editing, setEditing] = useState<string | number | null>(null)
   const [showProfile, setShowProfile] = useState(false)
   const [session, setSession] = useState<Session | null>(null)
+  const [currentTime, setCurrentTime] = useState(() => new Date())
   const [authLoading, setAuthLoading] = useState(true)
   const [authMode, setAuthMode] = useState<'login' | 'signup'>('login')
   const [authEmail, setAuthEmail] = useState('')
@@ -40,9 +41,13 @@ function App() {
   const ownStudyDates = logs.filter((log) => log.own).map((log) => log.studyDate)
   const weekActivity = getWeekActivity(ownStudyDates, activeGroup?.timezone || 'Asia/Kolkata')
   const profileName = user?.user_metadata?.display_name || user?.email?.split('@')[0] || 'Learner'
-  const now = new Date()
-  const dateHeading = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: activeGroup?.timezone || undefined }).format(now).toUpperCase()
-  const greeting = now.getHours() < 12 ? 'Good morning' : now.getHours() < 18 ? 'Good afternoon' : 'Good evening'
+  const dateHeading = new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', timeZone: activeGroup?.timezone || undefined }).format(currentTime).toUpperCase()
+  const greeting = currentTime.getHours() < 12 ? 'Good morning' : currentTime.getHours() < 18 ? 'Good afternoon' : 'Good evening'
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setCurrentTime(new Date()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
 
   useEffect(() => {
     if (!supabase) { setAuthLoading(false); return }
