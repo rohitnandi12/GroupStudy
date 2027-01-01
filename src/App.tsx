@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import type { Session, User } from '@supabase/supabase-js'
-import { isGroupCreatorConfigured, isSupabaseConfigured, localDateInTimezone, supabase } from './lib/supabase'
+import { isSupabaseConfigured, localDateInTimezone, supabase } from './lib/supabase'
 import type { Log, Subject } from './lib/supabase'
 import './App.css'
 
@@ -76,7 +76,7 @@ function App() {
       supabase.rpc('can_create_group'),
     ])
     setGroupLoading(false)
-    setCanCreateGroup(permission.data === true && isGroupCreatorConfigured(currentUser.email))
+    setCanCreateGroup(permission.data === true)
     if (result.error) { setNotice(`Could not load groups: ${result.error.message}`); return }
     const nextGroups = (result.data ?? []).flatMap((row) => {
       const group = row.study_groups as unknown as { id: string; name: string; timezone: string; invite_code: string } | null
