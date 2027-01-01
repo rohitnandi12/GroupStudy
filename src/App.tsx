@@ -27,7 +27,6 @@ function App() {
   const [authPassword, setAuthPassword] = useState('')
   const [displayName, setDisplayName] = useState('')
   const [authError, setAuthError] = useState('')
-  const [signupMessage, setSignupMessage] = useState('')
   const [groupName, setGroupName] = useState('Study crew')
   const [inviteCode, setInviteCode] = useState('')
   const [groups, setGroups] = useState<{ id: string; name: string; timezone: string; role: string }[]>([])
@@ -113,12 +112,15 @@ function App() {
     event.preventDefault()
     if (!supabase) return
     setAuthError('')
-    setSignupMessage('')
     const result = authMode === 'signup'
       ? await supabase.auth.signUp({ email: authEmail.trim(), password: authPassword, options: { data: { display_name: displayName.trim() } } })
       : await supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword })
     if (result.error) { setAuthError(result.error.message); return }
-    if (authMode === 'signup' && !result.data.session) setSignupMessage(`We sent a confirmation link to ${authEmail.trim()}. Open it to confirm your account, then return here to log in.`)
+    if (authMode === 'signup' && !result.data.session) {
+      setAuthMode('login')
+      setAuthPassword('')
+      setAuthError('Account created, but this Supabase project still requires email confirmation. Turn off Confirm email in Supabase Auth settings to let new users enter immediately.')
+    }
   }
 
   async function createGroup() {
@@ -176,8 +178,7 @@ function App() {
 
   if (!isSupabaseConfigured || !supabase) return <AuthGate configured={false} />
   if (authLoading) return <div className="auth-page"><div className="auth-card auth-loading">Loading your GroupStudy account…</div></div>
-  if (!session && signupMessage) return <ConfirmationNotice message={signupMessage} onLogin={() => { setSignupMessage(''); setAuthMode('login'); setAuthPassword('') }} />
-  if (!session) return <AuthGate configured onSubmit={submitAuth} mode={authMode} setMode={(mode) => { setAuthMode(mode); setSignupMessage(''); setAuthError('') }} email={authEmail} setEmail={setAuthEmail} password={authPassword} setPassword={setAuthPassword} name={displayName} setName={setDisplayName} error={authError} />
+  if (!session) return <AuthGate configured onSubmit={submitAuth} mode={authMode} setMode={(mode) => { setAuthMode(mode); setAuthError('') }} email={authEmail} setEmail={setAuthEmail} password={authPassword} setPassword={setAuthPassword} name={displayName} setName={setDisplayName} error={authError} />
   if (groupLoading && groups.length === 0) return <div className="auth-page"><div className="auth-card auth-loading">Loading your groups…</div></div>
   if (!activeGroup) return <GroupGate groupName={groupName} setGroupName={setGroupName} inviteCode={inviteCode} setInviteCode={setInviteCode} createGroup={createGroup} joinGroup={joinGroup} loading={groupLoading} notice={notice} />
   if (!user || !supabase) return null
@@ -208,12 +209,8 @@ function App() {
   </div>
 }
 
-function ConfirmationNotice({ message, onLogin }: { message: string; onLogin: () => void }) {
-  return <div className="auth-page"><div className="auth-brand"><span className="brand-mark"><span>g</span></span><span>group<span className="brand-light">study</span></span></div><section className="auth-card confirmation-card"><div className="confirmation-icon">✉</div><div className="eyebrow">CHECK YOUR EMAIL</div><h1>Confirm your account</h1><p>{message}</p><button className="save-button auth-submit" onClick={onLogin}>Return to log in <span>↗</span></button></section><div className="auth-foot">GroupStudy <i>·</i> Keep showing up.</div></div>
-}
-
 function AuthGate({ configured, onSubmit, mode, setMode, email, setEmail, password, setPassword, name, setName, error }: { configured: boolean; onSubmit?: (event: FormEvent<HTMLFormElement>) => void; mode?: 'login' | 'signup'; setMode?: (mode: 'login' | 'signup') => void; email?: string; setEmail?: (value: string) => void; password?: string; setPassword?: (value: string) => void; name?: string; setName?: (value: string) => void; error?: string }) {
-  return <div className="auth-page"><div className="auth-brand"><span className="brand-mark"><span>g</span></span><span>group<span className="brand-light">study</span></span></div><section className="auth-card"><div className="eyebrow">YOUR CIRCLE OF LEARNING</div><h1>{configured ? mode === 'signup' ? 'Create your account' : 'Welcome back' : 'Connect Supabase first'}</h1><p>{configured ? mode === 'signup' ? 'Start keeping track of the things you learn.' : 'Log in to see what your study circle is learning.' : 'Add your Supabase project URL and publishable key to the Cloudflare Pages environment.'}</p>{configured ? <><div className="auth-tabs"><button type="button" className={mode === 'login' ? 'selected' : ''} onClick={() => { setMode?.('login') }}>Log in</button><button type="button" className={mode === 'signup' ? 'selected' : ''} onClick={() => { setMode?.('signup') }}>Sign up</button></div><form onSubmit={onSubmit}><label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail?.(event.target.value)} placeholder="you@example.com" /></label>{mode === 'signup' && <label>Display name<input autoComplete="name" required maxLength={80} value={name} onChange={(event) => setName?.(event.target.value)} placeholder="How should your group know you?" /></label>}<label>Password<input type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={6} required value={password} onChange={(event) => setPassword?.(event.target.value)} placeholder="At least 6 characters" /></label>{error && <div className="auth-error">{error}</div>}<button className="save-button auth-submit" type="submit">{mode === 'signup' ? 'Create account' : 'Log in'} <span>↗</span></button></form><div className="auth-privacy">Your account is managed securely by Supabase Auth.</div></> : <div className="auth-error">Cloudflare Pages → Settings → Environment variables. Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_PUBLISHABLE_KEY</code>, then redeploy.</div>}</section><div className="auth-foot">GroupStudy <i>·</i> Keep showing up.</div></div>
+  return <div className="auth-page"><div className="auth-brand"><span className="brand-mark"><span>g</span></span><span>group<span className="brand-light">study</span></span></div><section className="auth-card"><div className="eyebrow">YOUR CIRCLE OF LEARNING</div><h1>{configured ? mode === 'signup' ? 'Create your account' : 'Welcome back' : 'Connect Supabase first'}</h1><p>{configured ? mode === 'signup' ? 'Start keeping track of the things you learn.' : 'Log in to see what your study circle is learning.' : 'Add your Supabase project URL and publishable key to the Cloudflare Pages environment.'}</p>{configured ? <><div className="auth-tabs"><button type="button" className={mode === 'login' ? 'selected' : ''} onClick={() => { setMode?.('login') }}>Log in</button><button type="button" className={mode === 'signup' ? 'selected' : ''} onClick={() => { setMode?.('signup') }}>Sign up</button></div><form onSubmit={onSubmit}><label>Email address<input type="email" autoComplete="email" required value={email} onChange={(event) => setEmail?.(event.target.value)} placeholder="you@example.com" /></label>{mode === 'signup' && <label>Display name<input autoComplete="name" required maxLength={80} value={name} onChange={(event) => setName?.(event.target.value)} placeholder="How should your group know you?" /></label>}<label>Password<input type="password" autoComplete={mode === 'signup' ? 'new-password' : 'current-password'} minLength={8} required value={password} onChange={(event) => setPassword?.(event.target.value)} placeholder="At least 8 characters" /></label>{error && <div className="auth-error">{error}</div>}<button className="save-button auth-submit" type="submit">{mode === 'signup' ? 'Create account' : 'Log in'} <span>↗</span></button></form><div className="auth-privacy">Your account is managed securely by Supabase Auth.</div></> : <div className="auth-error">Cloudflare Pages → Settings → Environment variables. Add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_PUBLISHABLE_KEY</code>, then redeploy.</div>}</section><div className="auth-foot">GroupStudy <i>·</i> Keep showing up.</div></div>
 }
 
 function GroupGate({ groupName, setGroupName, inviteCode, setInviteCode, createGroup, joinGroup, loading, notice }: { groupName: string; setGroupName: (value: string) => void; inviteCode: string; setInviteCode: (value: string) => void; createGroup: () => void; joinGroup: () => void; loading: boolean; notice: string }) {
